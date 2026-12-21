@@ -66,6 +66,9 @@ module FastImageParsing
           handle_ispe_box(box_size, index)
         when "mdat"
           @stream.skip(box_size)
+        when "jxlp"
+          @stream.skip(4)
+          handle_jxlc_box(box_size - 4)
         when "jxlc"
           handle_jxlc_box(box_size)
         else
