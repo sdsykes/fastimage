@@ -12,11 +12,6 @@ module FastImageParsing
       parse_jxlc
     end
 
-    # signature header plus the bits used by the size header
-    def header_bytes
-      2 + (@bit_counter + 7) / 8
-    end
-
     def parse_jxlc
       @words = @stream.read(6)[2..5].unpack('vv')
 
