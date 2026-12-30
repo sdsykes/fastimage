@@ -1,10 +1,7 @@
 ---
 name: Tests
 
-on:
-  push:
-    branches: [master]
-  pull_request:
+on: [ push, pull_request ]
 
 # The job only needs to read the code
 permissions:
