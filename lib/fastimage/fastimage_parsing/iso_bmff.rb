@@ -8,6 +8,7 @@ module FastImageParsing
   # - Payload: Type-dependent
   class IsoBmff # :nodoc:
     attr_reader :width, :height
+    JXL_HEADER_BYTES = 16
   
     def initialize(stream)
       @stream = stream
@@ -22,6 +23,7 @@ module FastImageParsing
       @ipma_boxes = []
       @ispe_boxes = []
       @final_size = nil
+      @jxl_codestream = "".b
 
       catch :finish do
         read_boxes!
@@ -67,8 +69,7 @@ module FastImageParsing
         when "mdat"
           @stream.skip(box_size)
         when "jxlp"
-          @stream.skip(4)
-          handle_jxlc_box(box_size - 4)
+          handle_jxlp_box(box_size)
         when "jxlc"
           handle_jxlc_box(box_size)
         else
@@ -145,6 +146,35 @@ module FastImageParsing
       end
 
       throw :finish
+    end
+
+    # The codestream may be split across several jxlp boxes at any byte, so
+    # collect the start of it before parsing.
+    def handle_jxlp_box(box_size)
+      throw :finish if box_size < 4
+
+      last_part = read_uint32! & 0x80000000 != 0
+      payload_size = box_size - 4
+      wanted = [payload_size, JXL_HEADER_BYTES - @jxl_codestream.bytesize].min
+      @jxl_codestream << @stream.read(wanted) if wanted > 0
+
+      if last_part || @jxl_codestream.bytesize >= JXL_HEADER_BYTES
+        parse_jxl_codestream
+        throw :finish
+      end
+
+      @stream.skip(payload_size - wanted)
+    end
+
+    def parse_jxl_codestream
+      # zero padding stops the bit reader running off the end of a short codestream
+      padded = @jxl_codestream.ljust(JXL_HEADER_BYTES, "\0".b)
+      jxlc = Jxlc.new(StringIO.new(padded))
+
+      # no size if the header needed more bytes than the file actually had
+      return if jxlc.header_bytes > @jxl_codestream.bytesize
+
+      @final_size = [jxlc.width, jxlc.height]
     end
 
     def handle_jxlc_box(box_size)
