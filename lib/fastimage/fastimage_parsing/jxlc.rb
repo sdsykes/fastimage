@@ -11,7 +11,7 @@ module FastImageParsing
       @bit_counter = 0
       parse_jxlc
     end
-    
+
     def parse_jxlc
       @words = @stream.read(6)[2..5].unpack('vv')
 

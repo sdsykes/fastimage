@@ -22,6 +22,7 @@ module FastImageParsing
       @ipma_boxes = []
       @ispe_boxes = []
       @final_size = nil
+      @jxl_codestream = "".b
 
       catch :finish do
         read_boxes!
@@ -66,6 +67,8 @@ module FastImageParsing
           handle_ispe_box(box_size, index)
         when "mdat"
           @stream.skip(box_size)
+        when "jxlp"
+          handle_jxlp_box(box_size)
         when "jxlc"
           handle_jxlc_box(box_size)
         else
@@ -146,6 +149,25 @@ module FastImageParsing
 
     def handle_jxlc_box(box_size)
       jxlc = Jxlc.new(@stream)
+      @final_size = [jxlc.width, jxlc.height]
+      throw :finish
+    end
+
+    # The codestream may be split across several jxlp boxes at any byte, so
+    # collect its first 16 bytes (enough for the size) before parsing.
+    def handle_jxlp_box(box_size)
+      throw :finish if box_size < 4
+
+      @stream.skip(4) # sequence number
+      wanted = [box_size - 4, 16 - @jxl_codestream.bytesize].min
+      @jxl_codestream << @stream.read(wanted) if wanted > 0
+
+      if @jxl_codestream.bytesize < 16
+        @stream.skip(box_size - 4 - wanted)
+        return
+      end
+
+      jxlc = Jxlc.new(StringIO.new(@jxl_codestream))
       @final_size = [jxlc.width, jxlc.height]
       throw :finish
     end

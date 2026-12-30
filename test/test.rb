@@ -322,6 +322,38 @@ class FastImageTest < Test::Unit::TestCase
     end
   end
 
+  # A JXL container may split its codestream across "jxlp" boxes at any byte,
+  # each box starting with a 4-byte sequence number.
+  def test_should_report_size_for_jxl_split_into_jxlp_boxes
+    codestream = File.binread(File.join(FixturePath, "naked.jxl"))
+
+    0.upto(20) do |split|
+      data = jxl_with_parts(codestream[0, split], codestream[split..-1])
+
+      assert_equal :jxl, FastImage.type(StringIO.new(data))
+      assert_equal [1000, 1000], FastImage.size(StringIO.new(data)), "split at byte #{split}"
+    end
+  end
+
+  def test_should_return_nil_for_truncated_jxlp_codestream
+    codestream = File.binread(File.join(FixturePath, "naked.jxl"))
+
+    assert_nil FastImage.size(StringIO.new(jxl_with_parts(codestream[0, 3])))
+  end
+
+  # Builds a JXL container with one jxlp box per part
+  def jxl_with_parts(*parts)
+    box = lambda { |type, payload| [payload.bytesize + 8].pack("N") + type + payload.b }
+    boxes = parts.each_with_index.map do |part, i|
+      # the high bit of the sequence number marks the last part
+      sequence = i == parts.size - 1 ? i | 0x80000000 : i
+      box.call("jxlp", [sequence].pack("N") + part)
+    end
+
+    box.call("JXL ", "\r\n\x87\n") + box.call("ftyp", "jxl \0\0\0\0jxl ") + boxes.join
+  end
+  private :jxl_with_parts
+
   # A JPEG APP1 segment with length 0 made the parser read a negative number of
   # bytes, which raised TypeError instead of a FastImage error.
   def test_should_not_crash_on_zero_length_jpeg_app1_segment
