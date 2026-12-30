@@ -7,7 +7,7 @@ module FastImageParsing
   
     def initialize(stream)
       @stream = stream
-      @width, @height´ = nil
+      @width, @height = nil
       @bit_counter = 0
       parse_jxlc
     end
