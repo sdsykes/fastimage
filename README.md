@@ -172,7 +172,7 @@ puts Benchmark.measure {p FastImage.size(uri)}
 
 ## Compatibility
 
-FastImage requires Ruby 1.9.2 or later. It is tested on CI with Ruby 2.3 through 4.0.
+FastImage requires Ruby 1.9.2 or later. It is tested on CI with Ruby 2.3 through 4.1.
 
 ## Tests
 
